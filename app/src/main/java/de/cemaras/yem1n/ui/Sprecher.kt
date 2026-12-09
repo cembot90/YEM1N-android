@@ -54,7 +54,21 @@ class Sprecher(kontext: Context) {
         }
     }
 
-    private fun sprichMitGeraet(text: String, froh: Boolean, sprache: String = "de") {
+    /** Diktat: langsam und deutlich, auch wenn das Vorlesen in den Einstellungen aus ist. Ohne Ton geht ein Diktat nicht. */
+    fun diktat(text: String) {
+        if (text.isBlank()) return
+        stopp()
+        val geraet = {
+            val vorher = an
+            an = true
+            sprichMitGeraet(text, false, langsam = true)
+            an = vorher
+        }
+        val gestartet = natuerlich.sprich(text, "de", 0.8f) { geraet() }
+        if (!gestartet) geraet()
+    }
+
+    private fun sprichMitGeraet(text: String, froh: Boolean, sprache: String = "de", langsam: Boolean = false) {
         if (!an) return
         val t = tts ?: return
         if (!bereit) {
@@ -64,7 +78,7 @@ class Sprecher(kontext: Context) {
         try {
             // Fremdsprachen mit der passenden Gerätestimme, Deutsch bleibt Standard
             t.language = java.util.Locale.forLanguageTag(when (sprache) { "en" -> "en-GB"; "tr" -> "tr-TR"; "it" -> "it-IT"; else -> "de-DE" })
-            t.setSpeechRate(if (froh) 1.0f else 0.9f)
+            t.setSpeechRate(if (langsam) 0.75f else if (froh) 1.0f else 0.9f)
             t.setPitch(if (froh) 1.15f else 1.05f)
             t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "yem1n")
         } catch (e: Exception) {

@@ -954,6 +954,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         behalte(fortschritt.copy(autoVorlesen = an))
     }
 
+    /** Das Wort eines Diktats vorlesen. Geht auch, wenn das Vorlesen sonst ausgeschaltet ist. */
+    fun diktatVorlesen(a: de.cemaras.yem1n.daten.Aufgabe) {
+        sprecher.diktat(de.cemaras.yem1n.logik.Diktat.sprechtext(a.antwort, a.rechnung))
+    }
+
     /** Die Aufgabe beim Üben vorlesen (Lautsprecher-Knopf oder automatisch). */
     fun aufgabeVorlesen(a: de.cemaras.yem1n.daten.Aufgabe) {
         if (!de.cemaras.yem1n.logik.VorleseText.vorlesbar(a.art)) return

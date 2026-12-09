@@ -138,7 +138,11 @@ private fun ColumnScope.Aufgabenansicht(s: RundenStand, vm: AppViewModel) {
     if (notizOffen) Notizblock(notiz) { notizOffen = false }
     val fokus = remember { FocusRequester() }
     val brauchtTastatur = !s.bewertet && (a.art == Aufgabe.ART_ZAHL || a.art == Aufgabe.ART_REST ||
-        a.art == Aufgabe.ART_TEXT || a.art == Aufgabe.ART_MAUER)
+        a.art == Aufgabe.ART_TEXT || a.art == Aufgabe.ART_MAUER || a.istDiktat)
+    // Ein Diktat beginnt von selbst, auch nach dem ersten Fehler noch einmal
+    LaunchedEffect(s.index, s.zweiterVersuch) {
+        if (a.istDiktat && !s.bewertet) vm.diktatVorlesen(a)
+    }
     LaunchedEffect(s.index) {
         if (vm.fortschritt.autoVorlesen && vm.fortschritt.vorlesen && !s.bewertet) vm.aufgabeVorlesen(a)
     }
@@ -193,7 +197,16 @@ private fun ColumnScope.Aufgabenansicht(s: RundenStand, vm: AppViewModel) {
         if (a.folge.isNotEmpty()) {
             Text(a.folge.joinToString("  ") + "  ?", fontSize = 40.sp, textAlign = TextAlign.Center)
         }
-        if (a.istMauer) {
+        if (a.istDiktat) {
+            // Das Wort bleibt verborgen, bis die Antwort bewertet ist. Der Satz dazu wird nur gesprochen.
+            if (s.bewertet) {
+                Text(a.antwort, fontSize = if (tablet) 48.sp else 36.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center)
+            } else {
+                VorleseKnopf(groesse = 96.dp) { vm.diktatVorlesen(a) }
+                Spacer(Modifier.height(8.dp))
+                Text("Tippe auf den Lautsprecher, um es noch einmal zu hören.", fontSize = 15.sp, color = TextSanft, textAlign = TextAlign.Center)
+            }
+        } else if (a.istMauer) {
             Zahlenmauer(a, s)
         } else if (a.rechnung.isNotEmpty()) {
             Text(
@@ -315,7 +328,7 @@ private fun Eingabe(
                 Zahlenfeld(e2, setze2, "Rest", Modifier.weight(1f), ImeAction.Done, laenge(a.antwort2)) { vm.antworte(e1, e2) }
             }
         }
-        Aufgabe.ART_TEXT -> {
+        Aufgabe.ART_TEXT, Aufgabe.ART_DIKTAT -> {
             OutlinedTextField(
                 value = e1,
                 onValueChange = setze1,
@@ -323,7 +336,11 @@ private fun Eingabe(
                 singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = 26.sp, textAlign = TextAlign.Center),
                 placeholder = { Text("Deine Antwort", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+                // Beim Diktat darf die Tastatur das Wort nicht vorschlagen oder verbessern
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    autoCorrectEnabled = !a.istDiktat, imeAction = ImeAction.Done,
+                ),
                 keyboardActions = KeyboardActions(onDone = { vm.antworte(e1) }),
             )
         }

@@ -71,6 +71,7 @@ data class Aufgabe(
 ) {
     val istMauer get() = art == ART_MAUER
     val istWahl get() = art == ART_WAHL
+    val istDiktat get() = art == ART_DIKTAT
 
     companion object {
         const val ART_ZAHL = "zahl"
@@ -79,6 +80,9 @@ data class Aufgabe(
         const val ART_MAUER = "mauer"
         const val ART_TEXT = "text"
         const val ART_WAHL = "wahl"
+
+        /** Das Wort wird vorgelesen und getippt, siehe `logik/Diktat.kt`. */
+        const val ART_DIKTAT = "diktat"
     }
 }
 

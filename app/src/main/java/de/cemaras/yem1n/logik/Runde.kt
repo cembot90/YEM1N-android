@@ -110,7 +110,7 @@ object Runde {
                 Aufgabe.ART_ZAHL -> a.rechnung.replace("\n", " ").trim().let {
                     if (it.endsWith("=")) "$it ${a.antwort}" else "Richtig: ${a.antwort}"
                 }
-                Aufgabe.ART_TEXT -> "Richtig: ${a.antwort}"
+                Aufgabe.ART_TEXT, Aufgabe.ART_DIKTAT -> "Richtig: ${a.antwort}"
                 else -> ""
             }
         }

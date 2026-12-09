@@ -25,7 +25,7 @@ object Pruefer {
             if (eingabe.isBlank() || eingabe2.isBlank()) null
             else gleich(eingabe, a.antwort) && gleich(eingabe2, a.antwort2)
         }
-        Aufgabe.ART_TEXT -> {
+        Aufgabe.ART_TEXT, Aufgabe.ART_DIKTAT -> {
             val e = normalisiert(eingabe)
             if (e.isEmpty()) null else e == normalisiert(a.antwort)
         }

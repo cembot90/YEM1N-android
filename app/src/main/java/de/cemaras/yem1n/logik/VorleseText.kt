@@ -2,8 +2,11 @@ package de.cemaras.yem1n.logik
 
 /** Was beim Üben vorgelesen wird. Reines Kotlin, gleiche Regeln wie `VorleseText.swift` bei iOS. */
 object VorleseText {
-    /** Aufgaben mit Lautsprecher. Bei Rechtschreibung würde das Vorlesen die Lösung verraten, eine Zahlenmauer lässt sich nicht sinnvoll vorlesen. */
-    fun vorlesbar(art: String): Boolean = art != "text" && art != "mauer"
+    /**
+     * Aufgaben mit Lautsprecher. Bei Rechtschreibung würde das Vorlesen die Lösung verraten, eine Zahlenmauer
+     * lässt sich nicht sinnvoll vorlesen. Das Diktat hat seinen eigenen Knopf zum Anhören.
+     */
+    fun vorlesbar(art: String): Boolean = art != "text" && art != "mauer" && art != Diktat.ART
 
     private fun istBild(cp: Int): Boolean =
         cp == 0xFE0F || cp == 0x200D ||

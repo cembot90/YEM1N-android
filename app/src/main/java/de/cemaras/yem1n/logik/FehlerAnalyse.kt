@@ -159,7 +159,7 @@ object FehlerAnalyse {
                 rest(ausdruck, q, r, qi, ri)
             }
             "vergleich" -> vergleich(antwort, eingabe, erklaerung)
-            "text" -> text(antwort, eingabe)
+            "text", "diktat" -> text(antwort, eingabe)
             "mauer" -> null
             else -> {
                 val soll = antwort.trim().toIntOrNull() ?: return null

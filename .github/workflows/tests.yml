@@ -125,4 +125,4 @@ jobs:
         with:
           node-version: 22
       - name: Server-Tests
-        run: cd server && npm test
+        run: cd server && npm ci && npm test

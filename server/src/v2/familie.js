@@ -6,6 +6,8 @@
 
 import { geraetId, pubBytes, sha256Hex, unterschriftGilt, unterschriftText, zufallB64 } from "./krypto.js";
 import { TYPEN, ablaufFuer } from "./typen.js";
+import { HILFE_AM_TAG, HILFE_IM_MONAT, pruefeHilfe } from "./hilfe.js";
+import { webKennung } from "./webpush.js";
 
 const MINUTE = 60 * 1000;
 const TAG = 24 * 60 * MINUTE;
@@ -31,6 +33,12 @@ export function sauberName(wert, max = 40) {
   const t = wert.replace(/\s+/g, " ").trim();
   return t.length >= 1 && t.length <= max && !/[\u0000-\u001f\u007f]/.test(t) ? t : null;
 }
+
+const ERINNERUNG = {
+  lernen: "Zeit zum Üben. Eine kurze Runde reicht.",
+  tier: "Dein Haustier hat Hunger. Eine Runde macht es satt.",
+  bericht: "Der Wochenbericht ist da.",
+};
 
 export class FamilieKern {
   constructor({ id, jurisdiktion = null, sql, transaktion, alarm, alleLoeschen, pusher = null, jetzt = Date.now }) {
@@ -111,6 +119,7 @@ export class FamilieKern {
     if (e && e.t) kandidaten.push(e.t);
     const g = this.eine("SELECT MIN(geaendert) AS t FROM geraete WHERE status IN ('abgelehnt', 'wartet')");
     if (g && g.t) kandidaten.push(g.t + TAG);
+    kandidaten.push(...this.erinnerungen().flatMap((x) => x.plan.map((p) => p.zeit)));
     const ziel = Math.max(Math.min(...kandidaten.filter((x) => x > 0)), this.jetzt() + 1000);
     if (ziel !== Number(this.meta("alarm") || 0)) {
       this.setzeMeta("alarm", ziel);
@@ -122,6 +131,7 @@ export class FamilieKern {
     if (!this.istAngelegt()) return;
     const jetzt = this.jetzt();
     if (Number(this.meta("loeschen_am") || 0) <= jetzt) { await this.allesLoeschen(); return; }
+    await this.erinnern(jetzt);
     this.ausfuehren("DELETE FROM eintraege WHERE bis <= ?", jetzt);
     this.ausfuehren("DELETE FROM einladungen WHERE bis <= ?", jetzt);
     this.ausfuehren("DELETE FROM geraete WHERE status IN ('abgelehnt', 'wartet') AND geaendert <= ?", jetzt - TAG);
@@ -170,6 +180,8 @@ export class FamilieKern {
     switch (pfad) {
       case "/v2/status": return this.status(g);
       case "/v2/push": return this.pushAnmelden(g, body);
+      case "/v2/erinnerung": return this.erinnerungPlanen(g, body);
+      case "/v2/hilfe": return this.hilfe(g, body);
       case "/v2/senden": return this.senden(g, body);
       case "/v2/lesen": return this.lesen(g, body);
       case "/v2/geraet/austreten": return this.austreten(g, body);
@@ -324,13 +336,14 @@ export class FamilieKern {
   }
 
   pushAnmelden(g, body) {
-    const art = body.art === "" || body.art === "fcm" || body.art === "apns" ? body.art : null;
+    const art = ["", "fcm", "apns", "web"].includes(body.art) ? body.art : null;
     if (art === null) return fehler(400, "Art ungültig");
     let token = "", umgebung = "";
     if (art) {
       token = typeof body.token === "string" ? body.token : "";
       if (art === "apns" && !/^[0-9a-fA-F]{32,200}$/.test(token)) return fehler(400, "Kennung ungültig");
       if (art === "fcm" && !/^[\w:.\-]{20,400}$/.test(token)) return fehler(400, "Kennung ungültig");
+      if (art === "web" && !(token = webKennung(token))) return fehler(400, "Kennung ungültig");
       umgebung = art === "apns" ? (body.umgebung === "sandbox" ? "sandbox" : "production") : "";
     }
     this.transaktion(() => {
@@ -395,6 +408,66 @@ export class FamilieKern {
   }
 
   // ---------- Mitteilungen ----------
+
+  /** Geplante Erinnerungen aller Geräte. Der Plan liegt je Gerät in einer Zeile. */
+  erinnerungen() {
+    return this.abfrage("SELECT k, v FROM meta WHERE k LIKE 'erinnerung:%'").map((r) => ({ k: r.k, geraet: r.k.slice(11), plan: JSON.parse(r.v) }));
+  }
+
+  /**
+   * Das Gerät schickt seinen ganzen Plan, er ersetzt den alten: [{ art, zeit, tage }]. zeit ist der nächste Termin,
+   * tage der Abstand danach (0 heißt einmal). Die App plant bei jedem Öffnen und nach jeder Runde neu, deshalb
+   * braucht der Dienst nicht zu wissen, wer geübt hat oder welche Zeitzone gilt.
+   */
+  async erinnerungPlanen(g, body) {
+    const jetzt = this.jetzt();
+    const plan = Array.isArray(body.plan) && body.plan.length <= 4 ? body.plan : null;
+    const gut = (p) => p && Object.hasOwn(ERINNERUNG, p.art) && [0, 1, 7].includes(p.tage) && Number.isInteger(p.zeit) && p.zeit > jetzt - MINUTE && p.zeit < jetzt + 15 * TAG;
+    if (!plan || !plan.every(gut)) return fehler(400, "Plan ungültig");
+    const k = "erinnerung:" + g.id;
+    if (plan.length) this.setzeMeta(k, JSON.stringify(plan.map(({ art, zeit, tage }) => ({ art, zeit, tage }))));
+    else this.ausfuehren("DELETE FROM meta WHERE k = ?", k);
+    await this.planeAlarm();
+    return antwort(200, { ok: true });
+  }
+
+  /** Schickt fällige Erinnerungen und plant die nächsten. Wer 30 Tage nicht da war, wird nicht mehr erinnert. */
+  async erinnern(jetzt) {
+    for (const e of this.erinnerungen()) {
+      const g = this.eine("SELECT zuletzt FROM geraete WHERE id = ? AND status = 'aktiv' AND push_token <> ''", e.geraet);
+      if (!g || jetzt - g.zuletzt > 30 * TAG) { this.ausfuehren("DELETE FROM meta WHERE k = ?", e.k); continue; }
+      const faellig = e.plan.filter((p) => p.zeit <= jetzt);
+      if (!faellig.length) continue;
+      const rest = e.plan.filter((p) => p.zeit > jetzt || p.tage > 0).map((p) => {
+        let zeit = p.zeit;
+        while (zeit <= jetzt) zeit += p.tage * TAG;
+        return { ...p, zeit };
+      });
+      if (rest.length) this.setzeMeta(e.k, JSON.stringify(rest));
+      else this.ausfuehren("DELETE FROM meta WHERE k = ?", e.k);
+      const ziel = this.ziele("alle", null).filter((z) => z.id === e.geraet);
+      for (const p of faellig) await this.pushen(ziel, "erinnerung", ERINNERUNG[p.art]);
+    }
+  }
+
+  // ---------- Hilfe von Claude ----------
+
+  /** Prüft und zählt nur. Gefragt wird im Router. Gezählt wird vorher, damit das Limit auch bei Fehlern hält. */
+  hilfe(g, body) {
+    if (!pruefeHilfe(body)) return fehler(400, "Anfrage ungültig");
+    const jetzt = new Date(this.jetzt()).toISOString();
+    const zaehler = [["hilfe-tag:" + g.id, jetzt.slice(0, 10), HILFE_AM_TAG, "Für heute sind alle Hilfen aufgebraucht."], ["hilfe-monat", jetzt.slice(0, 7), HILFE_IM_MONAT, "Für diesen Monat sind alle Hilfen aufgebraucht."]]
+      .map(([k, zeit, max, text]) => {
+        const [alt, n] = (this.meta(k) || "|0").split("|");
+        return { k, zeit, max, text, n: alt === zeit ? Number(n) : 0 };
+      });
+    const voll = zaehler.find((z) => z.n >= z.max);
+    if (voll) return fehler(429, voll.text);
+    for (const z of zaehler) this.setzeMeta(z.k, z.zeit + "|" + (z.n + 1));
+    return antwort(200, { ok: true });
+  }
+
+  // ---------- Ziele ----------
 
   /** Geräte mit Push-Kennung, an die eine Mitteilung gehen soll. [an] ist "eltern", "kind" oder "alle". Der Absender bekommt nichts. */
   ziele(an, absender) {

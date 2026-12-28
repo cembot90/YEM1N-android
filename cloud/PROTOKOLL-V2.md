@@ -90,6 +90,7 @@ Alle Wege sind `POST` mit JSON-Body. Antworten sind JSON. Fehler haben die Form 
 | Weg | Body | Antwort |
 |---|---|---|
 | `/v2/ping` (auch GET) | | `{ ok, protokoll: 2 }` |
+| `/v2/webpush` (GET) | | `{ ok, schluessel }` Öffentlicher Schlüssel für Mitteilungen im Browser, leer wenn nicht eingerichtet. |
 | `/v2/familie` | `{ pub, name }` | `{ ok, familie, geraet, rolle: "eltern", jurisdiktion }` Legt die Familie an. Das erste Gerät ist sofort Eltern-Gerät. Höchstens 5 neue Familien pro Stunde und Adresse. |
 | `/v2/koppeln` (mit `Y-Familie`) | `{ token, pub, name }` | `{ ok, geraet, status: "wartet", rolle }` Die Rolle bestimmt die Einladung, nicht das Gerät. |
 
@@ -98,9 +99,11 @@ Alle Wege sind `POST` mit JSON-Body. Antworten sind JSON. Fehler haben die Form 
 | Weg | Body | Antwort |
 |---|---|---|
 | `/v2/status` | `{}` | `{ ok, status, rolle, name, geraet, familie, serverZeit, geraete, jurisdiktion }` Geht auch für wartende und abgelehnte Geräte. |
-| `/v2/push` | `{ art: "apns" \| "fcm", token, umgebung?: "sandbox" \| "production" }` oder `{ art: "" }` zum Abmelden | `{ ok }` Meldet die Push-Kennung des Geräts an. Ein Token gehört immer nur einem Gerät. |
+| `/v2/push` | `{ art: "apns" \| "fcm" \| "web", token, umgebung?: "sandbox" \| "production" }` (bei `web` ist `token` der Text `{"endpoint","p256dh","auth"}`) oder `{ art: "" }` zum Abmelden | `{ ok }` Meldet die Push-Kennung des Geräts an. Ein Token gehört immer nur einem Gerät. |
 | `/v2/senden` | `{ typ, daten }` | `{ ok, neu, nr }` Legt einen Eintrag ab (siehe unten). |
 | `/v2/lesen` | `{ typ, seit?, limit? }` | `{ ok, eintraege, letzte, mehr }` |
+| `/v2/erinnerung` | `{ plan: [{ art: "lernen" \| "tier" \| "bericht", zeit, tage: 0 \| 1 \| 7 }] }` | `{ ok }` Nur Web-App. Höchstens 4 Termine, ersetzt den alten Plan, leer löscht ihn. Endet nach 30 Tagen ohne Nutzung. |
+| `/v2/hilfe` | `{ was: "tipp" \| "erklaeren" \| "aehnlich", aufgabe, antwort, loesung, klasse, fach }` | `{ ok, text }`, `{ ok, aufgabe: { frage, antwort, erklaerung } }` oder `{ ok, ersatz: true }` (App zeigt ihren festen Satz). Nur für Familien in `HILFE_FAMILIEN`, sonst 403. Höchstens 20 am Tag je Gerät und 600 im Monat je Familie, danach 429. |
 | `/v2/geraet/austreten` | `{ eintraegeLoeschen?: true }` | `{ ok }` Das letzte Eltern-Gerät kann nicht austreten (409). Ein wartendes Gerät darf austreten. |
 
 ### Nur Eltern-Geräte
@@ -148,6 +151,11 @@ Abgelaufene Einträge werden nicht mehr geliefert.
 | haustier | kind | alle | 365 | 1 | überschreiben | keine |
 | pflege | eltern | alle | 4 | 20 | erster bleibt | Kinder: "Dein Haustier wurde versorgt." |
 | paket | eltern | alle | 365 | 50 | überschreiben | Kinder: "Neue Arbeit für euch." |
+| fortschritt | kind | alle | 3650 | 20000 | erster bleibt | keine |
+| kindprofil | kind | alle | 3650 | 20 | überschreiben | keine |
+
+`fortschritt` und `kindprofil` benutzt nur die Web-App: der gemeinsame Stand eines Kindes auf mehreren Geräten, sein Name und sein Haustier (`tier`).
+`pflege` darf zusätzlich `kind` nennen. Ohne `kind` gilt sie wie bisher für alle.
 
 Die genauen Felder jeder Art stehen in `server/src/v2/typen.js` (Funktion `pruefe`). Kennungen (`id`) sind 6 bis 64 Zeichen aus `A-Z a-z 0-9 _ -`.
 Je Gerät sind höchstens 600 neue Einträge pro Stunde erlaubt.
@@ -162,7 +170,12 @@ Die Mitteilung geht nie an das Gerät, das den Eintrag angelegt hat.
 - iPhone: direkt über Apples Dienst (APNs). Die App meldet ihren Token und ob er aus der Sandbox oder der Produktion stammt (`umgebung`).
   Der Schlüssel (.p8) liegt nur als Geheimnis im Worker.
 - Android: über Firebase Cloud Messaging als reiner Postbote.
+- Browser: Web Push nach RFC 8291 und 8292 über den Hersteller des Browsers, Inhalt verschlüsselt. Der Schlüssel liegt als Geheimnis `VAPID_KEY` im Worker.
 - Meldet Apple oder Google, dass eine Kennung nicht mehr gilt, vergisst der Dienst sie.
+
+## Web-App im Browser
+
+Nur `https://yem1n.aras-apps.com` und `https://entwicklung.yem1n.pages.dev` dürfen aus einem Browser anfragen (CORS, `server/src/web.js`). Das gilt auch für `/v1/klasse`.
 
 ## Fristen und Löschen
 

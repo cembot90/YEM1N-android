@@ -131,12 +131,14 @@ export const TYPEN = {
     push: { an: "kind", text: "Dein Haustier wurde versorgt." },
     pruefe(d, ctx) {
       const art = d.art === "leckerli" || d.art === "spielen" ? d.art : null;
+      // Die Web-App nennt das Kind, weil dort jedes Kind ein eigenes Tier hat. Die alten Apps lassen es weg.
+      const kind = d.kind === undefined ? "" : kennung(d.kind);
       const tag = typeof d.tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.tag) ? d.tag : null;
-      if (hatFehler(art, tag)) return { fehler: "Pflege ungültig" };
+      if (hatFehler(art, tag, kind)) return { fehler: "Pflege ungültig" };
       // Der Tag muss ungefähr heute sein (Zeitzonen!), sonst könnte jemand beliebig viele Tage vorbuchen.
       const diff = Math.abs(Date.parse(tag + "T12:00:00Z") - ctx.jetzt);
       if (!(diff < 2 * TAG)) return { fehler: "Tag passt nicht" };
-      return { schluessel: tag + ":" + art, daten: { art, tag } };
+      return kind ? { schluessel: tag + ":" + art + ":" + kind, daten: { art, tag, kind } } : { schluessel: tag + ":" + art, daten: { art, tag } };
     },
   },
   paket: {
@@ -146,6 +148,29 @@ export const TYPEN = {
       const id = kennung(d.id), json = jsonText(d.json, 80000);
       if (hatFehler(id, json)) return { fehler: "Paket ungültig" };
       return { schluessel: id, daten: { id, json } };
+    },
+  },
+  // Web-App: der gemeinsame Stand eines Kindes auf mehreren Geräten. Pakete mit Einträgen, die sich nie ändern.
+  // Lange Frist, damit ein neues Gerät auch nach Jahren alles bekommt. Die Familie selbst verfällt weiter nach 365 Tagen ohne Nutzung.
+  fortschritt: {
+    schreiben: ["kind"], lesen: { kind: "alle", eltern: "alle" }, tage: 3650, max: 20000, ersetzen: false,
+    push: null,
+    pruefe(d) {
+      const id = kennung(d.id), kind = kennung(d.kind), json = jsonText(d.json, 100000);
+      if (hatFehler(id, kind, json)) return { fehler: "Fortschritt ungültig" };
+      return { schluessel: id, daten: { id, kind, json } };
+    },
+  },
+  // Web-App: Name und Haustier zu einer Kindkennung, damit Eltern ein weiteres Gerät für dasselbe Kind einladen können.
+  kindprofil: {
+    schreiben: ["kind"], lesen: { kind: "alle", eltern: "alle" }, tage: 3650, max: 20, ersetzen: true,
+    push: null,
+    pruefe(d) {
+      const id = kennung(d.id), name = text(d.name, 40);
+      // Das Haustier des Kindes, damit die Eltern es sehen.
+      const tier = d.tier === undefined ? "" : jsonText(d.tier, 2000);
+      if (hatFehler(id, name, tier)) return { fehler: "Kind ungültig" };
+      return { schluessel: id, daten: tier ? { id, name, tier } : { id, name } };
     },
   },
 };

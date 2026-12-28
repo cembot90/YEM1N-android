@@ -58,6 +58,25 @@ Wenn beide Apps (Android und iPhone) mit Protokoll 2 auf den Geräten der Famili
 `V1_AUS = "1"` in `wrangler.toml` einkommentieren und `npx wrangler@latest deploy`. Die Schritte im Einzelnen (alte Ablage leeren,
 CloudKit aufräumen, prüfen) stehen in `cloud/ABSCHALTEN-V1.md`. Klassencodes laufen danach weiter.
 
+## 5. Web-App (Browser-Mitteilungen und Hilfe von Claude)
+
+Der Dienst braucht dafür Zusatzpakete. Deshalb nach dem `git pull` im Ordner `server`:
+
+1. `npm install`
+2. Einmalig den Schlüssel für Mitteilungen im Browser erzeugen und ablegen. Nicht wiederholen, sonst müssen alle Geräte
+   ihre Mitteilungen neu einschalten: `node scripts/vapid.mjs | npx wrangler@latest secret put VAPID_KEY`
+3. `npx wrangler@latest deploy`
+4. Kontrolle: `https://DEINE-ADRESSE/v2/webpush` im Browser zeigt `"schluessel"` mit einem langen Text.
+
+Die alten Apps laufen unverändert weiter. Rückweg, falls etwas klemmt: `npx wrangler@latest rollback`.
+
+**Hilfe von Claude (freiwillig, kostet Geld bei Anthropic).** Ohne diese Schritte bleibt sie aus.
+
+1. Im Anthropic-Konto eine feste Ausgabengrenze im Monat setzen und einen Schlüssel anlegen.
+2. `npx wrangler@latest secret put ANTHROPIC_API_KEY` (den Schlüssel nie in den Chat schreiben)
+3. In `wrangler.toml` unter `[vars]` eintragen: `HILFE_MODELL` (Name des Modells) und `HILFE_FAMILIEN` (Kennung eurer Familie,
+   steht in der Web-App unter Geräte und Familie). Dann neu veröffentlichen.
+
 ## Offen (macht Claude danach)
 
 - Beide Apps auf Protokoll 2 sind umgestellt. Offen ist nur noch dein Test auf echten Geräten.

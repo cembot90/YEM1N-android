@@ -6,6 +6,7 @@ import { TYPEN_LOESCHEN, abgelaufene, istAufraeumzeit, loeschKoerper } from "./l
 import { pushSenden } from "./fcm.js";
 import { TYPEN, absenderGeraet, abfrageKoerper, inhalt, neueEintraege, typenFuer } from "./mitteilungen.js";
 import { v2Behandle } from "./v2/router.js";
+import { mitErlaubnis } from "./web.js";
 
 const proGeraet = neueBremse(30, 60000);
 const proCode = neueBremse(120, 60000);
@@ -51,8 +52,15 @@ export function v1Aus(env) {
 }
 
 export async function behandle(request, env, holen = fetch) {
+  const pfad = new URL(request.url).pathname;
+  if (pfad.startsWith("/v2/")) return v2Behandle(request, env);
+  // Eine Klasse verwalten geht auch aus der Web-App.
+  if (pfad === "/v1/klasse") return mitErlaubnis(request, () => v1Behandle(request, env, holen));
+  return v1Behandle(request, env, holen);
+}
+
+async function v1Behandle(request, env, holen) {
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/v2/")) return v2Behandle(request, env);
   if (url.pathname === "/v1/ping") return antwort(200, { ok: true, familienWeg: v1Aus(env) ? "aus" : "an" });
   if (request.method !== "POST") return antwort(405, { fehler: "Nur POST" });
   if (v1Aus(env) && (url.pathname === "/v1/senden" || url.pathname === "/v1/geraet")) {

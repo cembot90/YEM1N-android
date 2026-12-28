@@ -1,5 +1,6 @@
 package de.cemaras.yem1n.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -428,6 +429,7 @@ fun EinstellungenScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Gelb),
             ) { Text("Einrichtung noch einmal ansehen", color = Gelb) }
             Text("Name, Klasse, Farben und Ziel werden dabei neu abgefragt. Fortschritt und Arbeiten bleiben erhalten.", color = TextSanft, fontSize = 13.sp)
+            UmzugAbschnitt(vm)
             Abschnitt("Version")
             Text("YEM1N $versionText", color = Color.White, fontSize = 16.sp)
         }
@@ -464,3 +466,37 @@ private val gruppen = listOf(
     EinstellGruppe("info", "ℹ️", "Info und Arbeiten", "Anleitung, Datenschutz, Arbeiten löschen"),
     EinstellGruppe("technik", "🛠", "Technik", "Verbindung testen, Senden, Version"),
 )
+
+/** Schreibt den Fortschritt in eine Datei für die Web-App. Hier in der App ändert sich dabei nichts. */
+@Composable
+private fun UmzugAbschnitt(vm: AppViewModel) {
+    val kontext = androidx.compose.ui.platform.LocalContext.current
+    val lauf = androidx.compose.runtime.rememberCoroutineScope()
+    var info by remember { mutableStateOf("") }
+    val speichern = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { ziel ->
+        if (ziel != null) lauf.launch {
+            info = try {
+                val text = vm.webUmzug()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    kontext.contentResolver.openOutputStream(ziel, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                }
+                "Gespeichert: ${de.cemaras.yem1n.logik.WebUmzug.kurz(vm.fortschritt)}."
+            } catch (e: Exception) {
+                "Das hat nicht geklappt. Bitte noch einmal versuchen."
+            }
+        }
+    }
+    Abschnitt("Umzug")
+    OutlinedButton(
+        onClick = { speichern.launch(de.cemaras.yem1n.logik.WebUmzug.DATEINAME) },
+        modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Gelb),
+    ) { Text("Fortschritt für die Web-App speichern", color = Gelb) }
+    if (info.isNotEmpty()) Text(info, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+    Text(
+        "Schreibt Sterne, Münzen, Serie, Fehlerheft und Haustier in eine Datei. Sie enthält den Vornamen und alle Ergebnisse, " +
+            "also nur an dich selbst schicken. Hier in der App ändert sich nichts. In der Web-App: Eltern > Sicherung > Einlesen.",
+        color = TextSanft, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+    )
+}

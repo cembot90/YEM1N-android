@@ -1074,6 +1074,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Die Umzugsdatei für die Web-App. Die Kennung des Geräts bleibt gleich, damit dort nichts doppelt zählt. */
+    suspend fun webUmzug(): String = withContext(Dispatchers.IO) {
+        val quelle = speicher.ladeText(de.cemaras.yem1n.logik.WebUmzug.DATEI_QUELLE)?.trim().orEmpty().ifEmpty {
+            java.util.UUID.randomUUID().toString().replace("-", "").also { speicher.speichereText(de.cemaras.yem1n.logik.WebUmzug.DATEI_QUELLE, it) }
+        }
+        de.cemaras.yem1n.logik.WebUmzug.text(
+            fortschritt, quelle, System.currentTimeMillis(), speicher.eigenePakete(), speicher.ladeText(DATEI_THEMEN),
+        )
+    }
+
     fun memoryZudecken() {
         memory = memory?.zudecken()
     }

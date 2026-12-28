@@ -30,6 +30,11 @@ class Speicher(private val context: Context) {
         return texte.mapNotNull { PaketLeser.lese(it).arbeit }.filter { gesehen.add(it.schluessel) }
     }
 
+    /** Die eingefügten Arbeiten als Text, für den Umzug in die Web-App. */
+    fun eigenePakete(): List<String> =
+        ordnerPakete.listFiles { f -> f.extension == "json" }.orEmpty().sortedBy { it.name }
+            .mapNotNull { try { it.readText(Charsets.UTF_8) } catch (e: Exception) { null } }
+
     /** Legt eine eingefügte Arbeit im App-Speicher ab. */
     fun speichereArbeit(arbeit: Arbeit, json: String) {
         val name = arbeit.titel.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "arbeit" }

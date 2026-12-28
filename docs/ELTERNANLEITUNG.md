@@ -11,7 +11,7 @@ Stand 25.10.2026. Diese Anleitung beschreibt die Android-App. Die ausführliche 
 
 ## Erste Schritte
 
-1. Beim ersten Start führt ein Assistent durch die Einrichtung: Kind oder Eltern, Name, Klasse, Sprachen, Farben, Tagesziel und Vorlesen. Später lässt er sich unter Einstellungen > Technik noch einmal ansehen. Den Namen kannst du auch unter Einstellungen > **Ich** ändern.
+1. Beim ersten Start führt ein Assistent durch die Einrichtung: Kind oder Eltern, Name, Klasse, Sprachen, Farben, Tagesziel und Vorlesen. Später lässt er sich unter Einstellungen > Technik noch einmal ansehen. Dort speicherst du auch den Fortschritt als Datei für den Umzug in die Web-App (Abschnitt Umzug). In der App selbst ändert sich dabei nichts. Den Namen kannst du auch unter Einstellungen > **Ich** ändern.
 2. Arbeiten bekommen Sie aus Ihrem Claude-Projekt als JSON. Plus > **Arbeit einfügen** (Text einfügen) oder **Datei öffnen**. Man kann auch aus einer anderen App teilen.
 3. Prüfen Sie ein paar Antworten, bevor Ihr Kind übt. Arbeiten stammen von Ihnen, die App prüft nur die Form.
 4. Das Kind wählt eine Arbeit, eine Übung und tippt die Antworten ein. Nach jeder Übung gibt es bis zu drei Sterne.

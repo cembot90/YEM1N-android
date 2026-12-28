@@ -35,8 +35,8 @@ object WebUmzug {
                 "quelle" to JsonPrimitive(quelle),
                 "erstellt" to JsonPrimitive(erstellt),
                 "fortschritt" to JsonObject(alles.filterKeys { it in teile }),
-                "arbeiten" to JsonArray(pakete.mapNotNull(::lies)),
-                "themen" to (themen?.let(::lies) ?: JsonArray(emptyList())),
+                "arbeiten" to JsonArray(pakete.mapNotNull { lies(it) as? JsonObject }),
+                "themen" to (themen?.let(::lies)?.takeIf { it is JsonArray || it is JsonObject } ?: JsonArray(emptyList())),
             ),
         ).toString()
     }

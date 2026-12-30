@@ -2,6 +2,8 @@
 
 Stand 28.10.2026. Zielgruppe: Entwickler und Administratoren, die das Projekt übernehmen, prüfen oder betreiben. Dieses Dokument liegt im Android-Repo und beschreibt beide Apps und den gemeinsamen Familien-Dienst. Die Abschnitte 2, 3, 5a und 6 betreffen Android, Abschnitt 11 die iPhone-App.
 
+Der Familien-Dienst ist am 30.12.2026 nach `cembot90/YEM1N-web` umgezogen (`server/`, Beschreibung in `docs/PROTOKOLL-V2.md`). Alle Angaben zu `server/` und `cloud/PROTOKOLL-V2.md` hier unten meinen dieses Repo. Veröffentlicht wird er dort von selbst, nicht mehr von hier.
+
 ## 1. Überblick
 
 Native Android-App (Kotlin, Jetpack Compose, Material3, Paket `de.cemaras.yem1n`) für Grundschul-Übungen.
@@ -82,9 +84,9 @@ Löst den Weg über die öffentliche CloudKit-Datenbank ab, in der der Familienc
 ## 7. Bauen, Testen, Ausliefern
 
 - Gradle (Version Catalog `gradle/libs.versions.toml`), Compose, kotlinx.serialization, sherpa-onnx 1.13.8, ZXing.
-- CI: `.github/workflows/tests.yml` mit zwei Jobs. `test`: Unit-Tests und Debug-Build. `server`: Node-Tests des Workers.
+- CI: `.github/workflows/tests.yml` mit einem Job. `test`: Unit-Tests und Debug-Build.
 - Zweige: `entwicklung` (Werkstatt, wird getestet), `main` (geprüft, Fast-Forward). Keine Umschreibung der Historie.
-- Server: `cd server && npx wrangler deploy`, Geheimnisse (Server-Schlüssel, FCM-Dienstkonto) als Worker-Secrets, siehe `server/EINRICHTEN.md`.
+- Server: im Repo `cembot90/YEM1N-web`, Cloudflare veröffentlicht ihn von dort. Geheimnisse (Server-Schlüssel, FCM-Dienstkonto) als Worker-Secrets, siehe `server/EINRICHTEN.md`.
 - Veröffentlichung: `store/VEROEFFENTLICHUNG.md`.
 
 ## 8. Bekannte Grenzen und Risiken

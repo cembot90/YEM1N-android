@@ -22,3 +22,6 @@ local.properties
 # Wrangler und Android Studio, nur lokal
 .wrangler/
 /.idea/
+
+# Reste des umgezogenen Familien-Dienstes
+/server/node_modules/

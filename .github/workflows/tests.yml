@@ -116,13 +116,3 @@ jobs:
             app/build/fotos/
             fotos.log
           if-no-files-found: warn
-
-  server:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Server-Tests
-        run: cd server && npm ci && npm test

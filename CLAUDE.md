@@ -106,6 +106,8 @@ Dokumentation pflegen: bei jeder Funktionsänderung `CLAUDE.md`, `docs/ARCHITEKT
 
 ## Sicherheitsumbau (Protokoll 2)
 
+Der Familien-Dienst ist am 30.12.2026 nach `cembot90/YEM1N-web` umgezogen (`server/`, Beschreibung in `docs/PROTOKOLL-V2.md`). Alle Angaben zu `server/` und `cloud/PROTOKOLL-V2.md` hier unten meinen dieses Repo. Veröffentlicht wird er dort von selbst, nicht mehr von hier.
+
 Entscheidung 25.10.2026 (Cem): ein Cloudflare-Fach je Familie in der EU, Schlüssel je Gerät, neue Geräte nur per QR-Code mit Freigabe durch ein Eltern-Gerät (auch Kinder). Grund: Der Familiencode war Passwort und Suchschlüssel zugleich in einer öffentlich lesbaren Datenbank.
 Stand 25.10.2026: Worker fertig und getestet (`server/src/v2/`, `server/test/v2*.test.js`, Beschreibung `cloud/PROTOKOLL-V2.md`, Prüfwerte `cloud/testvektoren-v2.json`). Android-Client fertig (Keystore, QR-Koppeln, Freigabe, Geräteliste, Eltern-PIN, Familie verlassen und löschen, neutrale Mitteilungen), bisher nur auf `entwicklung`, noch nicht auf einem Gerät getestet.
 Cem muss `npx wrangler@latest deploy` ausführen und später die APNs-Geheimnisse setzen (`server/EINRICHTEN.md`, Abschnitt 3), danach die EU-Jurisdiktion mit `server/scripts/lokal-pruefen.mjs --eu` prüfen.

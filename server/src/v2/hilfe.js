@@ -32,6 +32,9 @@ const NOCH_OFFEN = {
   frage: "Das Kind hat die Aufgabe noch nicht gelöst. Nenne die richtige Lösung nicht, auch nicht als Zwischenergebnis. Rät das Kind, sag weder, ob es stimmt, noch, ob es falsch ist.",
 };
 
+/** Steht die Lösung schon in der Aufgabe, zum Beispiel zur Auswahl, wäre fast jede Antwort ein Verrat. */
+export const ERST_PROBIEREN = "Bei dieser Aufgabe steht die Lösung schon da, da verrate ich lieber nichts. Probier es zuerst selbst, danach kannst du mich alles fragen.";
+
 export const RATEN = "Ob das stimmt, verrate ich noch nicht. Tippe deine Antwort ein, dann siehst du es gleich.";
 
 const SCHEMA = {
@@ -106,7 +109,10 @@ const sauber = (t) => t.replace(/\*\*|__|`/g, "").replace(/\s*[\u2013\u2014]\s*/
 /** Fragt Claude. Gibt die Antwort zurück oder null, dann zeigt die App ihren festen Satz. */
 export async function frageClaude(env, d, holen = undefined) {
   // "Ist es 56?" Ein Ja wäre schon die Lösung. Dafür wird Claude gar nicht erst gefragt.
-  if (d.was === "frage" && d.offen && verraet(d.frage, d.loesung, d.aufgabe)) return { text: RATEN };
+  if (d.was === "frage" && d.offen) {
+    if (nennt(d.aufgabe, d.loesung) || /^[<>=]$/.test(d.loesung)) return { text: ERST_PROBIEREN };
+    if (nennt(d.frage, d.loesung)) return { text: RATEN };
+  }
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 25_000, ...(holen ? { fetch: holen } : {}) });
   const felder = [["klasse", d.klasse], ["fach", d.fach], ["frage", d.aufgabe], ["richtige_loesung", d.loesung], ["antwort_des_kindes", d.antwort]];
   const zahm = (w) => w.replace(/</g, "‹").replace(/>/g, "›");
@@ -133,8 +139,10 @@ export async function frageClaude(env, d, holen = undefined) {
   }
   const satz = sauber(text);
   if (satz === "" || satz.length > (d.was === "weg" ? 700 : 500)) return null;
-  if ((d.was === "tipp" || d.offen) && verraet(satz, d.loesung, d.aufgabe)) return null;
-  // Steht die Lösung schon in der Aufgabe (zum Beispiel zur Auswahl), darf ein geratenes Wort nicht bestätigt werden.
-  if (d.was === "frage" && d.offen && nennt(d.frage, d.loesung) && BESTAETIGT.test(satz)) return { text: RATEN };
+  // Bei Aufgaben zur Auswahl darf das richtige Wort gar nicht vorkommen, obwohl es schon in der Aufgabe steht.
+  const auswahl = d.aufgabe.includes("Zur Auswahl:");
+  if ((d.was === "tipp" || d.offen) && (auswahl ? nennt(satz, d.loesung) : verraet(satz, d.loesung, d.aufgabe))) return null;
+  // Erst "Ist es 56?", dann "War das richtig?": Auch die Nachfrage darf es nicht bestätigen.
+  if (d.was === "frage" && d.offen && d.verlauf.some((z) => nennt(z.frage, d.loesung)) && BESTAETIGT.test(satz)) return { text: RATEN };
   return { text: satz };
 }

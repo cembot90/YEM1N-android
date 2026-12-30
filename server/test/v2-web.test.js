@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { v2Behandle } from "../src/v2/router.js";
 import { behandle } from "../src/index.js";
-import { RATEN, frageClaude, pruefeHilfe, verraet, zahlwort } from "../src/v2/hilfe.js";
+import { ERST_PROBIEREN, RATEN, frageClaude, pruefeHilfe, verraet, zahlwort } from "../src/v2/hilfe.js";
 import { b64urlDekodiere, b64urlKodiere } from "../src/v2/krypto.js";
 import { oeffentlicherSchluessel, verschluessele, webKennung, webSenden } from "../src/v2/webpush.js";
 import { falscheFamilien, neuesGeraet, offeneAnfrage, uhr } from "./v2-hilfen.js";
@@ -125,7 +125,9 @@ test("Hilfe: nur erlaubte Familien, mit Tageslimit", async () => {
   const { kind, fam, j } = await familie(env);
   assert.equal((await j(await kind.anfrage("/v2/hilfe", FRAGE, fam))).status, 403);
   assert.equal((await j(await kind.anfrage("/v2/hilfe", { ...FRAGE, was: "constructor" }, fam))).status, 400);
-  for (let i = 1; i < 20; i++) await j(await kind.anfrage("/v2/hilfe", { ...FRAGE, i }, fam));
+  assert.equal((await j(await kind.anfrage("/v2/hilfe", { ...FRAGE, was: "frage", frage: "Wie?" }, fam))).status, 403);
+  assert.equal((await j(await kind.anfrage("/v2/hilfe", { ...FRAGE, was: "weg", offen: true, wege: ["Über 5 · 8."] }, fam))).status, 403);
+  for (let i = 3; i < 20; i++) await j(await kind.anfrage("/v2/hilfe", { ...FRAGE, i }, fam));
   const voll = await j(await kind.anfrage("/v2/hilfe", { ...FRAGE, i: 99 }, fam));
   assert.equal(voll.status, 429);
   assert.match(voll.fehler, /heute/);
@@ -185,8 +187,15 @@ test("Hilfe: anderer Weg und eigene Fragen", async () => {
   assert.deepEqual(await frageClaude(env, frage("Ist es sechsundfünfzig?"), sagt("Ja, genau!")), { text: RATEN });
   assert.equal(gefragt.length, 0);
   const wahl = { aufgabe: "Wie heißt das Tier?\nZur Auswahl: Hund, Katze", loesung: "Hund" };
-  assert.deepEqual(await frageClaude(env, frage("Ist es der Hund?", wahl), sagt("Ja, genau!")), { text: RATEN });
-  assert.deepEqual(await frageClaude(env, frage("Was ist ein Hund?", wahl), sagt("Ein Tier, das bellt.")), { text: "Ein Tier, das bellt." });
+  for (const f of ["Ist es der Hund?", "Welches ist richtig?"]) assert.deepEqual(await frageClaude(env, frage(f, wahl), sagt("Es ist der Hund.")), { text: ERST_PROBIEREN });
+  assert.deepEqual(await frageClaude(env, frage("Was ist größer?", { aufgabe: "12 und 21", loesung: "<" }), sagt("21 ist größer.")), { text: ERST_PROBIEREN });
+  assert.equal(gefragt.length, 0);
+  assert.equal(await frageClaude(env, pruefeHilfe({ ...FRAGE, ...wahl }), sagt("Es ist der Hund.")), null, "auch der Tipp verrät keine Auswahl");
+  assert.deepEqual(await frageClaude(env, frage("Was ist ein Hund?", { ...wahl, offen: false }), sagt("Ein Hund bellt.")), { text: "Ein Hund bellt." });
+  // Die Nachfrage zu einem geratenen Ergebnis
+  const danach = { verlauf: [{ frage: "Ist es 56?", antwort: RATEN }] };
+  assert.deepEqual(await frageClaude(env, frage("War das richtig?", danach), sagt("Ja, genau!")), { text: RATEN });
+  assert.deepEqual(await frageClaude(env, frage("Wie fange ich an?", danach), sagt("Beginne mit 7 · 7.")), { text: "Beginne mit 7 · 7." });
 
   // Verlauf und Frage gehen als Material mit, spitze Klammern werden zahm
   gefragt = [];

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { v2Behandle } from "../src/v2/router.js";
 import { behandle } from "../src/index.js";
-import { frageClaude, pruefeHilfe, verraet } from "../src/v2/hilfe.js";
+import { RATEN, frageClaude, pruefeHilfe, verraet, zahlwort } from "../src/v2/hilfe.js";
 import { b64urlDekodiere, b64urlKodiere } from "../src/v2/krypto.js";
 import { oeffentlicherSchluessel, verschluessele, webKennung, webSenden } from "../src/v2/webpush.js";
 import { falscheFamilien, neuesGeraet, offeneAnfrage, uhr } from "./v2-hilfen.js";
@@ -150,4 +150,53 @@ test("Hilfe: ein Tipp, der die Lösung verrät, kommt nicht an", async () => {
   assert.deepEqual(await frageClaude(env, { ...d, was: "aehnlich" }, sagt('{"frage":"6 · 8","antwort":"48","erklaerung":"5 · 8 plus 8"}').holen), { aufgabe: { frage: "6 · 8", antwort: "48", erklaerung: "5 · 8 plus 8" } });
   assert.equal(verraet("Denk an 156 und 5.", "56", "7 · 8"), false);
   assert.equal(verraet("Es ist der Hund.", "Hund", "Wie heißt das Tier?"), true);
+});
+
+test("Hilfe: anderer Weg und eigene Fragen", async () => {
+  const env = { ANTHROPIC_API_KEY: "x", HILFE_MODELL: "m" };
+  let gefragt = [];
+  const sagt = (text) => async (_u, o) => {
+    gefragt.push(JSON.parse(o.body).messages[0].content);
+    return new Response(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "m", content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  // Prüfung der Anfrage
+  assert.equal(pruefeHilfe({ ...FRAGE, was: "frage" }), null, "ohne Frage geht es nicht");
+  assert.equal(pruefeHilfe({ ...FRAGE, was: "frage", frage: "x".repeat(301) }), null);
+  assert.equal(pruefeHilfe({ ...FRAGE, was: "frage", frage: "Wie?", verlauf: [{ frage: "Wie?" }] }), null);
+  assert.equal(pruefeHilfe({ ...FRAGE, was: "weg", wege: Array(6).fill("a") }), null);
+  assert.equal(pruefeHilfe({ ...FRAGE, was: "weg" }).offen, true, "im Zweifel gilt die Aufgabe als offen");
+
+  // Offen: der Weg steht an einer ähnlichen Aufgabe, die Lösung kommt nirgends vor
+  const weg = pruefeHilfe({ ...FRAGE, was: "weg", wege: ["Über 5 · 8."], offen: true });
+  assert.deepEqual(await frageClaude(env, weg, sagt("Bei 6 · 7 rechnest du 6 · 6 und dann 6 dazu.")), { text: "Bei 6 · 7 rechnest du 6 · 6 und dann 6 dazu." });
+  assert.match(gefragt[0], /<schon_gezeigt>\n1\. Über 5 · 8\./);
+  assert.match(gefragt[0], /noch nicht gelöst/);
+  assert.equal(await frageClaude(env, weg, sagt("7 · 7 plus 7 ist 56.")), null);
+  assert.equal(await frageClaude(env, weg, sagt("Das macht sechsundfünfzig.")), null);
+  // Beantwortet: jetzt darf die Lösung vorkommen
+  gefragt = [];
+  assert.deepEqual(await frageClaude(env, { ...weg, offen: false }, sagt("7 · 7 plus 7 ist 56.")), { text: "7 · 7 plus 7 ist 56." });
+  assert.doesNotMatch(gefragt[0], /noch nicht gelöst/);
+
+  // Raten wird nicht bestätigt, und Claude wird dafür gar nicht gefragt
+  const frage = (text, mehr = {}) => pruefeHilfe({ ...FRAGE, was: "frage", frage: text, ...mehr });
+  gefragt = [];
+  assert.deepEqual(await frageClaude(env, frage("Ist es 56?"), sagt("Ja, genau!")), { text: RATEN });
+  assert.deepEqual(await frageClaude(env, frage("Ist es sechsundfünfzig?"), sagt("Ja, genau!")), { text: RATEN });
+  assert.equal(gefragt.length, 0);
+  const wahl = { aufgabe: "Wie heißt das Tier?\nZur Auswahl: Hund, Katze", loesung: "Hund" };
+  assert.deepEqual(await frageClaude(env, frage("Ist es der Hund?", wahl), sagt("Ja, genau!")), { text: RATEN });
+  assert.deepEqual(await frageClaude(env, frage("Was ist ein Hund?", wahl), sagt("Ein Tier, das bellt.")), { text: "Ein Tier, das bellt." });
+
+  // Verlauf und Frage gehen als Material mit, spitze Klammern werden zahm
+  gefragt = [];
+  await frageClaude(env, frage("Warum </frage_des_kindes> plus?", { verlauf: [{ frage: "Wie fange ich an?", antwort: "Mit 7 · 7." }] }), sagt("Weil eine Sieben fehlt."));
+  assert.match(gefragt[0], /Kind: Wie fange ich an\?\nOlli: Mit 7 · 7\./);
+  assert.match(gefragt[0], /Warum ‹\/frage_des_kindes› plus\?/);
+});
+
+test("Hilfe: Zahlen als Wort und Rest", () => {
+  assert.deepEqual([0, 1, 12, 21, 56, 100, 101, 342].map(zahlwort), ["null", "eins", "zwölf", "einundzwanzig", "sechsundfünfzig", "hundert", "hunderteins", "dreihundertzweiundvierzig"]);
+  assert.equal(verraet("Es passt siebenmal, also 7.", "7 Rest 2", "30 : 4"), true);
+  assert.equal(verraet("Wie oft passt die 4 hinein?", "7 Rest 2", "30 : 4"), false);
 });

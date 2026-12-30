@@ -103,7 +103,7 @@ Alle Wege sind `POST` mit JSON-Body. Antworten sind JSON. Fehler haben die Form 
 | `/v2/senden` | `{ typ, daten }` | `{ ok, neu, nr }` Legt einen Eintrag ab (siehe unten). |
 | `/v2/lesen` | `{ typ, seit?, limit? }` | `{ ok, eintraege, letzte, mehr }` |
 | `/v2/erinnerung` | `{ plan: [{ art: "lernen" \| "tier" \| "bericht", zeit, tage: 0 \| 1 \| 7 }] }` | `{ ok }` Nur Web-App. Höchstens 4 Termine, ersetzt den alten Plan, leer löscht ihn. Endet nach 30 Tagen ohne Nutzung. |
-| `/v2/hilfe` | `{ was: "tipp" \| "erklaeren" \| "aehnlich", aufgabe, antwort, loesung, klasse, fach }` | `{ ok, text }`, `{ ok, aufgabe: { frage, antwort, erklaerung } }` oder `{ ok, ersatz: true }` (App zeigt ihren festen Satz). Nur für Familien in `HILFE_FAMILIEN`, sonst 403. Höchstens 20 am Tag je Gerät und 600 im Monat je Familie, danach 429. |
+| `/v2/hilfe` | `{ was: "tipp" \| "erklaeren" \| "aehnlich" \| "weg" \| "frage", aufgabe, antwort, loesung, klasse, fach }`, bei `weg` und `frage` dazu `offen` (noch nicht beantwortet, dann nie die Lösung), bei `weg` `wege` (schon gezeigte Texte), bei `frage` `frage` (bis 300 Zeichen) und `verlauf` (`[{ frage, antwort }]`), Listen bis 5 Einträge | `{ ok, text }`, `{ ok, aufgabe: { frage, antwort, erklaerung } }` oder `{ ok, ersatz: true }` (App zeigt ihren festen Satz). Nur für Familien in `HILFE_FAMILIEN`, sonst 403. Höchstens 20 am Tag je Gerät und 600 im Monat je Familie, danach 429. |
 | `/v2/geraet/austreten` | `{ eintraegeLoeschen?: true }` | `{ ok }` Das letzte Eltern-Gerät kann nicht austreten (409). Ein wartendes Gerät darf austreten. |
 
 ### Nur Eltern-Geräte
